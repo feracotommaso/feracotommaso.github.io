@@ -50,8 +50,6 @@ workflow needs `contents: write` and `pages: write`; branch rules must allow its
 generated commits. A failed render leaves the published site unchanged. A failed
 publication is retried at the next scheduled check, even if Excel is unchanged.
 
-When automatic commits appear on GitHub, pull before making further local
-changes (`git pull --ff-only`). Do not force-push over automated updates.
 GitHub can disable scheduled workflows in public repositories after 60 days
 without repository activity; if this happens, re-enable the workflow from Actions.
 
@@ -67,3 +65,33 @@ controls, including when JavaScript is disabled. Search includes closed abstract
 Resource links use local icons in `img/publications/`, with hover titles and
 accessible labels. The four Open Science PNGs are reused unchanged from
 `assets/badges/` in the CV repository. The article SVG is drawn for this website.
+
+## Working locally alongside automatic updates
+
+The automation creates commits on GitHub, so synchronize before starting local
+work. Commit or stash any existing uncommitted changes first, then run:
+
+```sh
+git pull --ff-only
+```
+
+A plain `git pull` is also fine when your local branch has no new commits of its
+own: normally, both commands simply bring it up to date. If local and remote
+branches both have new commits, `git pull` integrates them according to your Git
+configuration (merge or rebase), or asks you to choose a strategy. In contrast,
+`git pull --ff-only` stops rather than integrating divergent histories. It is the
+recommended precaution against unintended merge commits.
+
+Then edit the site, run `quarto render`, commit, and push as usual. If an automatic
+update arrives while you are working and your push is rejected, first commit
+your local changes, then run:
+
+```sh
+git pull --rebase
+git push
+```
+
+If the rebase reports conflicts, resolve them and finish the rebase before
+pushing. Generated files in `docs/` can be recreated with Quarto; avoid editing
+the HTML manually. The automation changes `docs/` and the workbook checksum,
+not your `.qmd` sources. Do not force-push over automatic updates.

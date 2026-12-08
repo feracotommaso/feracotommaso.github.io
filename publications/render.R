@@ -4,6 +4,10 @@ read_selected_publications <- function(path = NULL) {
   if (!requireNamespace("readxl", quietly = TRUE)) {
     stop("Install readxl before rendering: install.packages('readxl')")
   }
+  # CI downloads and hashes the workbook once, then renders those exact bytes.
+  if (is.null(path) && nzchar(Sys.getenv("PUBLICATIONS_CV_PATH"))) {
+    path <- Sys.getenv("PUBLICATIONS_CV_PATH")
+  }
   if (is.null(path)) {
     path <- tempfile(fileext = ".xlsx")
     on.exit(unlink(path), add = TRUE)

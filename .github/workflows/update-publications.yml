@@ -1,0 +1,104 @@
+name: Update selected publications
+
+on:
+  schedule:
+    # Every 15 minutes, offset from the busy start of each hour (UTC).
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/update-publications.yml'
+      - '.github/scripts/publish-pages.sh'
+      - 'selected-publications.qmd'
+      - 'publications/**'
+      - '_quarto.yml'
+      - 'styles.css'
+      - 'img/publications/**'
+
+# Only GitHub's built-in token is used; no personal access token is needed.
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-selected-publications
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'feracotommaso/feracotommaso.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLICATIONS_CV_PATH: ${{ runner.temp }}/publications-cv.xlsx
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Check existing publishing configuration
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" > "$RUNNER_TEMP/pages.json"
+          jq -e '.build_type == "legacy" and .source.branch == "main" and .source.path == "/docs"' "$RUNNER_TEMP/pages.json"
+
+      - name: Check the online CV workbook
+        id: workbook
+        run: |
+          curl --fail --location --retry 3 --max-time 120 \
+            'https://raw.githubusercontent.com/feracotommaso/cv/main/data/cv.xlsx' \
+            --output "$PUBLICATIONS_CV_PATH"
+          checksum=$(sha256sum "$PUBLICATIONS_CV_PATH" | cut -d ' ' -f 1)
+          previous=$(cat publications/last-rendered-cv.sha256 2>/dev/null || true)
+          echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+          if [[ "$checksum" != "$previous" || "$GITHUB_EVENT_NAME" != 'schedule' ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+            echo 'The workbook is unchanged; no render is needed.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up R
+        if: steps.workbook.outputs.changed == 'true'
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.1'
+          use-public-rspm: true
+
+      - name: Install R dependencies
+        if: steps.workbook.outputs.changed == 'true'
+        run: Rscript -e 'install.packages(c("readxl", "knitr", "rmarkdown"))'
+
+      - name: Set up Quarto
+        if: steps.workbook.outputs.changed == 'true'
+        uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: '1.7.32'
+
+      - name: Render the publications page, keeping the rest of the site
+        if: steps.workbook.outputs.changed == 'true'
+        run: |
+          quarto render selected-publications.qmd --no-clean
+          test -s docs/index.html
+          test -s docs/selected-publications.html
+
+      - name: Commit the generated page and workbook checksum
+        if: steps.workbook.outputs.changed == 'true'
+        env:
+          CV_CHECKSUM: ${{ steps.workbook.outputs.checksum }}
+        run: |
+          printf '%s\n' "$CV_CHECKSUM" > publications/last-rendered-cv.sha256
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs publications/last-rendered-cv.sha256
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update selected publications from the online CV'
+            # A concurrent user push fails safely; the next check retries from main.
+            git push origin HEAD:main
+          fi
+
+      # GITHUB_TOKEN commits do not trigger Pages automatically, so explicitly
+      # request a build. Also retry a previously failed deployment on an unchanged CV.
+      - name: Publish and verify GitHub Pages
+        run: bash .github/scripts/publish-pages.sh

@@ -28,6 +28,33 @@ the current workbook from GitHub. An internet connection is required; download
 errors stop the render rather than silently publishing stale content. Changes
 to the workbook become visible after rendering and publishing the website.
 
+## Automatic updates
+
+The `Update selected publications` GitHub Actions workflow checks the public CV
+workbook every 15 minutes (at minutes 7, 22, 37, and 52 of each hour). GitHub may
+delay scheduled runs. The first run renders the page; subsequent scheduled runs
+render only when the workbook's SHA-256 changes. Relevant site source changes
+and the Actions **Run workflow** button also trigger a render.
+
+The workflow downloads the Excel file once and passes its path through
+`PUBLICATIONS_CV_PATH`, so the checksum and rendered content refer to the same
+file. After a successful render, it commits `docs/` and
+`publications/last-rendered-cv.sha256` to `main`. Normal local rendering continues
+to download the workbook directly unless that environment variable is set.
+
+Publishing remains **Deploy from a branch: main /docs**. The workflow explicitly
+requests a GitHub Pages build and waits for it to finish, because commits made
+with the built-in `GITHUB_TOKEN` do not automatically trigger Pages builds.
+There are no additional secrets or personal access tokens to configure. The
+workflow needs `contents: write` and `pages: write`; branch rules must allow its
+generated commits. A failed render leaves the published site unchanged. A failed
+publication is retried at the next scheduled check, even if Excel is unchanged.
+
+When automatic commits appear on GitHub, pull before making further local
+changes (`git pull --ff-only`). Do not force-push over automated updates.
+GitHub can disable scheduled workflows in public repositories after 60 days
+without repository activity; if this happens, re-enable the workflow from Actions.
+
 The search runs locally on the generated cards and matches title, authors,
 journal, year, abstract, and resource labels. Multiple words must all match;
 matching ignores capitalization and accents. The original cards remain readable

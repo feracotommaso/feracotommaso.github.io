@@ -32,7 +32,6 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
-      PUBLICATIONS_CV_PATH: ${{ runner.temp }}/publications-cv.xlsx
     steps:
       - uses: actions/checkout@v6
         with:
@@ -46,10 +45,12 @@ jobs:
       - name: Check the online CV workbook
         id: workbook
         run: |
+          workbook_path="$RUNNER_TEMP/publications-cv.xlsx"
+          echo "PUBLICATIONS_CV_PATH=$workbook_path" >> "$GITHUB_ENV"
           curl --fail --location --retry 3 --max-time 120 \
             'https://raw.githubusercontent.com/feracotommaso/cv/main/data/cv.xlsx' \
-            --output "$PUBLICATIONS_CV_PATH"
-          checksum=$(sha256sum "$PUBLICATIONS_CV_PATH" | cut -d ' ' -f 1)
+            --output "$workbook_path"
+          checksum=$(sha256sum "$workbook_path" | cut -d ' ' -f 1)
           previous=$(cat publications/last-rendered-cv.sha256 2>/dev/null || true)
           echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
           if [[ "$checksum" != "$previous" || "$GITHUB_EVENT_NAME" != 'schedule' ]]; then

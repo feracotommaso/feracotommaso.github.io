@@ -46,6 +46,10 @@ knitr::include_graphics("imgs/bare.png")
 :::
 :::
 
+::: {.callout-note appearance="simple"}
+**Now published.** The full study behind this post is out in *Behavior Research Methods*: [Necessary condition analysis with psychological data: A psychometric critique](https://doi.org/10.3758/s13428-026-03272-x) [@feracoNecessaryConditionAnalysis2026].
+:::
+
 ## A 'new' method in town
 
 There is now a 'new' temptingly efficient way to generate a fresh psychological paper, wonderful insights, serendipity! 
